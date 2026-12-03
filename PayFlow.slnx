@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/Itens de Solução/">
+    <File Path=".env.example" />
+    <File Path=".gitignore" />
+    <File Path="README.md" />
+  </Folder>
+  <Project Path="PayFlow.API/PayFlow.API.csproj" />
+  <Project Path="PayFlow.Application/PayFlow.Application.csproj" Id="3390fdc6-3363-4388-9b8d-2d8e0aa17ecb" />
+  <Project Path="PayFlow.Domain/PayFlow.Domain.csproj" Id="2a332ece-33fc-4965-846b-5ac0af1044d6" />
+  <Project Path="PayFlow.Infrastructure/PayFlow.Infrastructure.csproj" Id="f23af185-dbe2-4489-9c4d-384b8c99dddf" />
+  <Project Path="tests/tests.csproj" Id="a6c13c50-7850-4a16-8bbd-aa47cb01eefa" />
+</Solution>

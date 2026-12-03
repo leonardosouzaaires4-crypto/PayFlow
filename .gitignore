@@ -1,0 +1,24 @@
+# Build
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Visual Studio Code
+.vscode/
+
+# Configurações locais
+appsettings.Development.json
+.env
+.env.*
+
+# Banco de dados local
+*.db
+*.db-shm
+*.db-wal
+
+# Logs
+*.log
