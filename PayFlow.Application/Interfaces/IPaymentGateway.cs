@@ -1,10 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Net.Http.Json;
 using System.Text;
 
 namespace PayFlow.Application.Interfaces
 {
-    internal interface IPaymentGateway
+    public interface IPaymentGateway
     {
     }
 }

@@ -1,10 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿
+namespace PayFlow.Domain.Enums;
 
-namespace PayFlow.Domain.Enums
+public enum PaymentStatus
 {
-    internal class PaymentStatus
-    {
-    }
+    Pending = 1,
+    Approved = 2,
+    Declined = 3,
+    Failed = 4,
+    Cancelled = 5,
+    Refunded = 6
 }
