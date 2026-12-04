@@ -2,7 +2,9 @@
 using Microsoft.EntityFrameworkCore;
 using PayFlow.Application.Interfaces;
 using PayFlow.Domain.Entities;
+using PayFlow.Domain.Enums;
 using PayFlow.Infrastructure.Data;
+
 
 namespace PayFlow.Infrastructure.Repositories;
 
@@ -24,14 +26,25 @@ public class PaymentRepository : IPaymentRepository
     }
 
     public async Task<IEnumerable<Payment>> GetAllAsync(
+        PaymentStatus? status = null,
+        string? reference = null,
         CancellationToken cancellationToken = default)
     {
-        var payments = await _context.Payments
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
+        var query = _context.Payments.AsNoTracking();
 
-        return payments
-            .OrderByDescending(p => p.CreatedAt);
+        if (status.HasValue)
+        {
+            query = query.Where(p => p.Status == status.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(reference))
+        {
+            query = query.Where(p => p.Reference.Contains(reference));
+        }
+
+        var payments = await query.ToListAsync(cancellationToken);
+
+        return payments.OrderByDescending(p => p.CreatedAt);
     }
 
     public async Task<Payment?> GetByIdAsync(
@@ -41,5 +54,14 @@ public class PaymentRepository : IPaymentRepository
         return await _context.Payments
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+    }
+
+    public async Task UpdateAsync(
+    Payment payment,
+    CancellationToken cancellationToken = default)
+    {
+        _context.Payments.Update(payment);
+
+        await _context.SaveChangesAsync(cancellationToken);
     }
 }

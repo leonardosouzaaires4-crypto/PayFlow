@@ -1,5 +1,6 @@
 ﻿
 using PayFlow.Domain.Entities;
+using PayFlow.Domain.Enums;
 
 namespace PayFlow.Application.Interfaces;
 
@@ -9,7 +10,13 @@ public interface IPaymentRepository
         Payment payment,
         CancellationToken cancellationToken = default);
 
+    Task UpdateAsync(
+        Payment payment,
+        CancellationToken cancellationToken = default);
+
     Task<IEnumerable<Payment>> GetAllAsync(
+        PaymentStatus? status = null,
+        string? reference = null,
         CancellationToken cancellationToken = default);
 
     Task<Payment?> GetByIdAsync(
