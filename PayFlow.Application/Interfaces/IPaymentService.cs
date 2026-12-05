@@ -7,8 +7,9 @@ namespace PayFlow.Application.Interfaces;
 public interface IPaymentService
 {
     Task<PaymentResponse> CreateAsync(
-        CreatePaymentRequest request,
-        CancellationToken cancellationToken = default);
+    CreatePaymentRequest request,
+    string idempotencyKey,
+    CancellationToken cancellationToken = default);
 
     Task<IEnumerable<PaymentResponse>> GetAllAsync(
         PaymentStatus? status = null,

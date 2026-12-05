@@ -4,6 +4,9 @@ using PayFlow.Application.Interfaces;
 using PayFlow.Domain.Entities;
 using PayFlow.Domain.Enums;
 using PayFlow.Application.Exceptions;
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace PayFlow.Application.Services;
 
@@ -101,22 +104,72 @@ public class PaymentService : IPaymentService
         return MapToResponse(payment);
     }
 
+
     public async Task<PaymentResponse> CreateAsync(
         CreatePaymentRequest request,
+        string idempotencyKey,
         CancellationToken cancellationToken = default)
     {
-        // 1. Cria o pagamento com status inicial Pending.
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            throw new ArgumentException(
+                "O cabeçalho Idempotency-Key é obrigatório."
+            );
+        }
+
+        idempotencyKey = idempotencyKey.Trim();
+
+        if (idempotencyKey.Length > 100)
+        {
+            throw new ArgumentException(
+                "A chave de idempotência deve ter no máximo 100 caracteres."
+            );
+        }
+
+        var requestHash = ComputeRequestHash(request);
+
+        // 1. Verifica se a chave já foi utilizada.
+        var existingPayment = await _repository.GetByIdempotencyKeyAsync(
+            idempotencyKey,
+            cancellationToken
+        );
+
+        if (existingPayment is not null)
+        {
+            return ReturnExistingPayment(existingPayment, requestHash);
+        }
+
+        // 2. Registra a tentativa antes de chamar o gateway.
         var payment = new Payment
         {
             Amount = request.Amount,
             Currency = request.Currency,
             Method = request.Method,
             Reference = request.Reference,
-            Status = PaymentStatus.Pending
+            Status = PaymentStatus.Pending,
+            IdempotencyKey = idempotencyKey,
+            RequestHash = requestHash
         };
 
-        // 2. Persiste a tentativa antes de chamar o gateway.
-        await _repository.AddAsync(payment, cancellationToken);
+        try
+        {
+            await _repository.AddAsync(payment, cancellationToken);
+        }
+        catch (DuplicateIdempotencyKeyException)
+        {
+            // Outra requisição conseguiu registrar a mesma chave.
+            var concurrentPayment = await _repository.GetByIdempotencyKeyAsync(
+                idempotencyKey,
+                cancellationToken
+            );
+
+            if (concurrentPayment is null)
+            {
+                throw;
+            }
+
+            return ReturnExistingPayment(concurrentPayment, requestHash);
+        }
 
         try
         {
@@ -135,7 +188,6 @@ public class PaymentService : IPaymentService
                 cancellationToken
             );
 
-            // 5. Verifica se o gateway retornou um identificador.
             if (string.IsNullOrWhiteSpace(gatewayResult.Id))
             {
                 throw new InvalidOperationException(
@@ -143,12 +195,11 @@ public class PaymentService : IPaymentService
                 );
             }
 
-            // 6. Atualiza os dados com a resposta do gateway.
+            // 5. Atualiza o pagamento com a resposta do gateway.
             payment.GatewayPaymentId = gatewayResult.Id;
             payment.Status = MapGatewayStatus(gatewayResult.Status);
             payment.UpdatedAt = DateTimeOffset.UtcNow;
 
-            // 7. Persiste as alterações no SQLite.
             await _repository.UpdateAsync(payment, cancellationToken);
 
             return MapToResponse(payment);
@@ -169,6 +220,41 @@ public class PaymentService : IPaymentService
             throw;
         }
     }
+
+    private static PaymentResponse ReturnExistingPayment(
+        Payment payment,
+        string requestHash)
+    {
+        if (!string.Equals(
+            payment.RequestHash,
+            requestHash,
+            StringComparison.Ordinal))
+        {
+            throw new PaymentStatusConflictException(
+                "A chave de idempotência já foi utilizada com dados diferentes."
+            );
+        }
+
+        return MapToResponse(payment);
+    }
+
+    private static string ComputeRequestHash(CreatePaymentRequest request)
+    {
+        var normalizedRequest = string.Join(
+            "|",
+            request.Amount.ToString("F2", CultureInfo.InvariantCulture),
+            request.Currency.Trim().ToUpperInvariant(),
+            request.Method.Trim().ToLowerInvariant(),
+            request.Reference.Trim()
+        );
+
+        var hash = SHA256.HashData(
+            Encoding.UTF8.GetBytes(normalizedRequest)
+        );
+
+        return Convert.ToHexString(hash);
+    }
+
 
     public async Task<IEnumerable<PaymentResponse>> GetAllAsync(
         PaymentStatus? status = null,

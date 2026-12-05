@@ -19,6 +19,10 @@ public class Payment
 
     public string? GatewayPaymentId { get; set; }
 
+    public string? IdempotencyKey { get; set; }
+
+    public string? RequestHash { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; } =
         DateTimeOffset.UtcNow;
 

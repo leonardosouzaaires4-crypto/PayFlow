@@ -44,7 +44,10 @@ public class PaymentServiceTests
         };
 
         // Act
-        var result = await _service.CreateAsync(request);
+        var result = await _service.CreateAsync(
+            request,
+            "teste-criacao-001"
+        );
 
         // Assert
         Assert.NotEqual(Guid.Empty, result.Id);
@@ -77,7 +80,7 @@ public class PaymentServiceTests
 
         // Act
         await Assert.ThrowsAsync<PaymentGatewayException>(
-            () => _service.CreateAsync(request)
+            () => _service.CreateAsync(request, "teste-unknown-001")
         );
 
         // Assert
@@ -85,6 +88,7 @@ public class PaymentServiceTests
 
         Assert.Equal(PaymentStatus.Pending, payment.Status);
         Assert.Null(payment.GatewayPaymentId);
+        Assert.Equal(1, _gateway.CreateCalls);
     }
 
     [Fact]
@@ -106,13 +110,81 @@ public class PaymentServiceTests
 
         // Act
         await Assert.ThrowsAsync<PaymentGatewayException>(
-            () => _service.CreateAsync(request)
+            () => _service.CreateAsync(request, "teste-failed-001")
         );
 
         // Assert
         var payment = Assert.Single(_repository.Payments);
 
         Assert.Equal(PaymentStatus.Failed, payment.Status);
+        Assert.Equal(1, _gateway.CreateCalls);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldReturnExistingPaymentWhenSameKeyAndSameRequest()
+    {
+        // Arrange
+        var request = new CreatePaymentRequest
+        {
+            Amount = 100,
+            Currency = "BRL",
+            Method = "pix",
+            Reference = "PEDIDO-IDEMPOTENTE"
+        };
+
+        // Act
+        var firstResult = await _service.CreateAsync(
+            request,
+            "chave-idempotencia-001"
+        );
+
+        var secondResult = await _service.CreateAsync(
+            request,
+            "chave-idempotencia-001"
+        );
+
+        // Assert
+        Assert.Equal(firstResult.Id, secondResult.Id);
+        Assert.Equal(1, _gateway.CreateCalls);
+        Assert.Single(_repository.Payments);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ShouldRejectSameKeyWithDifferentRequest()
+    {
+        // Arrange
+        var firstRequest = new CreatePaymentRequest
+        {
+            Amount = 100,
+            Currency = "BRL",
+            Method = "pix",
+            Reference = "PEDIDO-ORIGINAL"
+        };
+
+        var secondRequest = new CreatePaymentRequest
+        {
+            Amount = 200,
+            Currency = "BRL",
+            Method = "pix",
+            Reference = "PEDIDO-DIFERENTE"
+        };
+
+        // Act
+        await _service.CreateAsync(
+            firstRequest,
+            "chave-idempotencia-002"
+        );
+
+        // Assert
+        await Assert.ThrowsAsync<PaymentStatusConflictException>(
+            () => _service.CreateAsync(
+                secondRequest,
+                "chave-idempotencia-002"
+            )
+        );
+
+        Assert.Equal(1, _gateway.CreateCalls);
+        Assert.Single(_repository.Payments);
     }
 
     [Fact]

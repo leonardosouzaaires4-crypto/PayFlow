@@ -112,6 +112,7 @@ public class PaymentsController : ControllerBase
         return Ok(payment);
     }
 
+
     /// <summary>
     /// Cria um novo pagamento.
     /// </summary>
@@ -119,46 +120,53 @@ public class PaymentsController : ControllerBase
     /// Recebe os dados do pedido, registra o pagamento no PayFlow
     /// e solicita sua criação ao gateway Juntos Se Faz.
     ///
-    /// Exemplo de requisição:
-    ///
-    ///     {
-    ///       "amount": 25.90,
-    ///       "currency": "BRL",
-    ///       "method": "pix",
-    ///       "reference": "PEDIDO-001"
-    ///     }
-    ///
-    /// O pagamento é inicialmente criado com status Pending.
-    /// O identificador retornado pelo gateway é armazenado no PayFlow.
+    /// O cabeçalho Idempotency-Key é obrigatório.
+    /// Requisições com a mesma chave e os mesmos dados retornam
+    /// o pagamento previamente criado.
     /// </remarks>
     /// <param name="request">Dados necessários para criar o pagamento.</param>
+    /// <param name="idempotencyKey">Chave única da solicitação.</param>
     /// <param name="cancellationToken">Token para cancelamento da operação.</param>
-    /// <returns>Pagamento criado.</returns>
     /// <response code="201">Pagamento criado com sucesso.</response>
-    /// <response code="400">Dados de entrada inválidos.</response>
+    /// <response code="400">Dados inválidos ou chave não informada.</response>
+    /// <response code="409">Chave reutilizada com dados diferentes.</response>
     /// <response code="422">Gateway rejeitou definitivamente a solicitação.</response>
     /// <response code="502">Resultado da comunicação com o gateway desconhecido.</response>
     /// <response code="504">Tempo limite de comunicação com o gateway excedido.</response>
-    /// <response code="500">Erro interno durante a criação.</response>
     [HttpPost]
     [ProducesResponseType(typeof(PaymentResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status422UnprocessableEntity)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status502BadGateway)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status504GatewayTimeout)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> CreatePayment(
         [FromBody] CreatePaymentRequest request,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
         CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return BadRequest(new
+            {
+                message = "O cabeçalho Idempotency-Key é obrigatório."
+            });
+        }
+
         var payment = await _paymentService.CreateAsync(
-            request, cancellationToken);
+            request,
+            idempotencyKey,
+            cancellationToken
+        );
 
         return CreatedAtAction(
             nameof(GetPayment),
             new { id = payment.Id },
-            payment);
+            payment
+        );
     }
+
 
     /// <summary>
     /// Aprova um pagamento pendente.

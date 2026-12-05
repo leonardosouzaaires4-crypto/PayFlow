@@ -1,7 +1,6 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
 using PayFlow.Domain.Entities;
-using System.Reflection.Emit;
 
 namespace PayFlow.Infrastructure.Data;
 
@@ -45,6 +44,15 @@ public class AppDbContext : DbContext
 
             entity.Property(p => p.GatewayPaymentId)
                 .HasMaxLength(150);
+
+            entity.Property(p => p.IdempotencyKey)
+                .HasMaxLength(100);
+
+            entity.Property(p => p.RequestHash)
+                .HasMaxLength(64);
+
+            entity.HasIndex(p => p.IdempotencyKey)
+                .IsUnique();
         });
     }
 }

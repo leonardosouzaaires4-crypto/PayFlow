@@ -1,72 +1,51 @@
 ﻿
-using PayFlow.Application.Interfaces;
-using PayFlow.Domain.Entities;
-using PayFlow.Domain.Enums;
+using PayFlow.Application.DTOs;
 using PayFlow.Application.Exceptions;
+using PayFlow.Application.Interfaces;
 
 namespace tests.Fakes;
 
-public class FakePaymentRepository : IPaymentRepository
+public class FakePaymentGateway : IPaymentGateway
 {
-    private readonly List<Payment> _payments = [];
+    public int CreateCalls { get; private set; }
 
-    public Task AddAsync(
-        Payment payment,
+    public int UpdateStatusCalls { get; private set; }
+
+    public GatewayPaymentResult CreateResult { get; set; } = new()
+    {
+        Id = "gateway_test_123",
+        Status = "pending"
+    };
+
+    public GatewayPaymentResult UpdateResult { get; set; } = new()
+    {
+        Id = "gateway_test_123",
+        Status = "approved"
+    };
+
+    public PaymentGatewayException? CreateException { get; set; }
+
+    public Task<GatewayPaymentResult> CreatePaymentAsync(
+        GatewayPaymentRequest request,
         CancellationToken cancellationToken = default)
     {
-        _payments.Add(payment);
-        return Task.CompletedTask;
-    }
+        CreateCalls++;
 
-    public Task UpdateAsync(
-        Payment payment,
-        CancellationToken cancellationToken = default)
-    {
-        var existing = _payments.FirstOrDefault(p => p.Id == payment.Id);
-
-        if (existing is not null)
+        if (CreateException is not null)
         {
-            _payments.Remove(existing);
+            throw CreateException;
         }
 
-        _payments.Add(payment);
-
-        return Task.CompletedTask;
+        return Task.FromResult(CreateResult);
     }
 
-    public Task<IEnumerable<Payment>> GetAllAsync(
-        PaymentStatus? status = null,
-        string? reference = null,
+    public Task<GatewayPaymentResult> UpdatePaymentStatusAsync(
+        string gatewayPaymentId,
+        string action,
         CancellationToken cancellationToken = default)
     {
-        IEnumerable<Payment> query = _payments;
+        UpdateStatusCalls++;
 
-        if (status.HasValue)
-        {
-            query = query.Where(p => p.Status == status.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(reference))
-        {
-            query = query.Where(p => p.Reference.Contains(reference));
-        }
-
-        return Task.FromResult(query.ToList().AsEnumerable());
+        return Task.FromResult(UpdateResult);
     }
-
-    public Task<Payment?> GetByIdAsync(
-        Guid id,
-        CancellationToken cancellationToken = default)
-    {
-        var payment = _payments.FirstOrDefault(p => p.Id == id);
-
-        return Task.FromResult(payment);
-    }
-
-    public void Seed(Payment payment)
-    {
-        _payments.Add(payment);
-    }
-
-    public IReadOnlyCollection<Payment> Payments => _payments.AsReadOnly();
 }

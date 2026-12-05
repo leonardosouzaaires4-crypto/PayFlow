@@ -4,6 +4,7 @@ using PayFlow.Application.Interfaces;
 using PayFlow.Domain.Entities;
 using PayFlow.Domain.Enums;
 using PayFlow.Infrastructure.Data;
+using PayFlow.Application.Exceptions;
 
 
 namespace PayFlow.Infrastructure.Repositories;
@@ -17,13 +18,40 @@ public class PaymentRepository : IPaymentRepository
         _context = context;
     }
 
+
     public async Task AddAsync(
         Payment payment,
         CancellationToken cancellationToken = default)
     {
         await _context.Payments.AddAsync(payment, cancellationToken);
-        await _context.SaveChangesAsync(cancellationToken);
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            _context.Entry(payment).State = EntityState.Detached;
+
+            if (!string.IsNullOrWhiteSpace(payment.IdempotencyKey))
+            {
+                var keyAlreadyExists = await _context.Payments
+                    .AsNoTracking()
+                    .AnyAsync(
+                        p => p.IdempotencyKey == payment.IdempotencyKey,
+                        cancellationToken
+                    );
+
+                if (keyAlreadyExists)
+                {
+                    throw new DuplicateIdempotencyKeyException();
+                }
+            }
+
+            throw;
+        }
     }
+
 
     public async Task<IEnumerable<Payment>> GetAllAsync(
         PaymentStatus? status = null,
@@ -63,5 +91,17 @@ public class PaymentRepository : IPaymentRepository
         _context.Payments.Update(payment);
 
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<Payment?> GetByIdempotencyKeyAsync(
+    string idempotencyKey,
+    CancellationToken cancellationToken = default)
+    {
+        return await _context.Payments
+            .AsNoTracking()
+            .FirstOrDefaultAsync(
+                p => p.IdempotencyKey == idempotencyKey,
+                cancellationToken
+            );
     }
 }

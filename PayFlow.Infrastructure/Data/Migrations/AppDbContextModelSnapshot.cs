@@ -15,6 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261205013006_AddPaymentIdempotency";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -43,6 +44,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(150)
                     .HasColumnType("TEXT");
 
+                b.Property<string>("IdempotencyKey")
+                    .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Method")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -51,6 +56,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Reference")
                     .IsRequired()
                     .HasMaxLength(100)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("RequestHash")
+                    .HasMaxLength(64)
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Status")
@@ -62,6 +71,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.HasKey("Id");
+
+                b.HasIndex("IdempotencyKey")
+                    .IsUnique();
 
                 b.ToTable("Payments");
             });
