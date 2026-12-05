@@ -7,13 +7,71 @@ using PayFlow.Infrastructure.Repositories;
 using System.Net.Http.Headers;
 using PayFlow.Infrastructure.Gateways;
 using PayFlow.API.Middleware;
+using System.Reflection;
+using System.IO;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo
+    {
+        Title = "PayFlow API",
+        Version = "v1",
+        Description = """
+        API REST para gerenciamento de pagamentos de uma loja virtual.
+
+        FUNCIONALIDADES:
+        - Criação de pagamentos.
+        - Consulta de pagamentos por identificador.
+        - Listagem com filtros por status e referência.
+        - Aprovação, recusa, cancelamento e estorno.
+
+        INTEGRAÇÃO:
+        A API utiliza o gateway Juntos Se Faz em ambiente Sandbox.
+        As operações são simuladas pelo gateway, enquanto os registros
+        e estados gerenciados pelo PayFlow são armazenados no SQLite.
+
+        COMO TESTAR:
+        1. Crie um pagamento utilizando POST /api/payments.
+        2. Copie o identificador retornado.
+        3. Consulte o pagamento com GET /api/payments/{id}.
+        4. Utilize os endpoints de atualização de status.
+        5. Consulte novamente para verificar o estado atualizado.
+
+        IMPORTANTE:
+        O ambiente Sandbox não representa movimentações financeiras reais.
+        """
+    });
+
+    // Comentários XML do projeto da API.
+    var apiXmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+    var apiXmlPath = Path.Combine(AppContext.BaseDirectory, apiXmlFile);
+
+    if (File.Exists(apiXmlPath))
+    {
+        options.IncludeXmlComments(apiXmlPath);
+    }
+
+    // Comentários XML do projeto Application, onde estão os DTOs.
+    var applicationAssembly = typeof(
+        PayFlow.Application.DTOs.CreatePaymentRequest).Assembly;
+
+    var applicationXmlFile =
+        $"{applicationAssembly.GetName().Name}.xml";
+
+    var applicationXmlPath =
+        Path.Combine(AppContext.BaseDirectory, applicationXmlFile);
+
+    if (File.Exists(applicationXmlPath))
+    {
+        options.IncludeXmlComments(applicationXmlPath);
+    }
+});
+
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<IPaymentRepository, PaymentRepository>();
 
